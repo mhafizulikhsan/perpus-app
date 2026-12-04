@@ -44,6 +44,14 @@ const page = usePage();
                     >
                         Data Anggota
                     </Link>
+
+                    <Link
+                        href="/loans"
+                        class="block rounded px-3 py-2 hover:bg-slate-700"
+                        :class="{ 'bg-slate-700': page.url.startsWith('/loans') }"
+                    >
+                        Peminjaman
+                    </Link>
                 </nav>
             </aside>
 

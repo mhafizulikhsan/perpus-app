@@ -42,6 +42,14 @@ import { Link } from '@inertiajs/vue3';
                 Data Anggota
             </Link>
 
+            <!-- Menu menuju daftar peminjaman -->
+            <Link
+                href="/loans"
+                class="block hover:text-gray-300"
+            >
+                Peminjaman
+            </Link>
+
         </nav>
     </aside>
 </template>
