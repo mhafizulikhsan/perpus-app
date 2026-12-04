@@ -36,6 +36,14 @@ const page = usePage();
                     >
                         Data Buku
                     </Link>
+
+                    <Link
+                        href="/members"
+                        class="block rounded px-3 py-2 hover:bg-slate-700"
+                        :class="{ 'bg-slate-700': page.url.startsWith('/members') }"
+                    >
+                        Data Anggota
+                    </Link>
                 </nav>
             </aside>
 

@@ -5,11 +5,15 @@ import { Link } from '@inertiajs/vue3';
 
 <template>
     <aside class="w-64 bg-gray-800 text-white min-h-screen p-4 flex-shrink-0">
+
+        <!-- Judul Sidebar -->
         <h2 class="text-lg font-bold mb-4">
             Perpustakaan Mini
         </h2>
 
+        <!-- Menu Navigasi -->
         <nav class="space-y-2">
+
             <Link
                 href="/dashboard"
                 class="block hover:text-gray-300"
@@ -30,6 +34,14 @@ import { Link } from '@inertiajs/vue3';
             >
                 Data Buku
             </Link>
+
+            <Link
+                href="/members"
+                class="block hover:text-gray-300"
+            >
+                Data Anggota
+            </Link>
+
         </nav>
     </aside>
 </template>

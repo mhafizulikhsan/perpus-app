@@ -9,12 +9,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('members', function (Blueprint $table) {
-            $table->id();
-            $table->string('nama');
-            $table->string('nis_nim')->unique();
-            // kolom lain...
-            $table->timestamps();
-        });
+    $table->id();
+    $table->string('nama');
+    $table->string('nis_nim')->unique();
+    $table->string('no_hp')->nullable();
+    $table->string('foto')->nullable();
+    $table->timestamps();
+});
     }
 
     public function down(): void
