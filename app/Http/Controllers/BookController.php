@@ -29,6 +29,26 @@ public function index(Request $request)
 }
 
 
+    /**
+     * Endpoint JSON untuk live search buku (dipanggil oleh Axios).
+     */
+    public function search(Request $request)
+    {
+        // Kata kunci dibaca dari alamat, misalnya /books/search?q=laravel
+        $kataKunci = $request->query('q', '');
+
+        // Judul ATAU penulis dikelompokkan, maksimal 10 baris
+        $books = Book::where(function ($query) use ($kataKunci) {
+            $query->where('judul', 'like', "%{$kataKunci}%")
+                  ->orWhere('penulis', 'like', "%{$kataKunci}%");
+        })
+            ->latest()
+            ->limit(10)
+            ->get(['id', 'kode_buku', 'judul', 'penulis', 'stok']);
+
+        return response()->json($books);
+    }
+
     // Menampilkan formulir tambah buku
     public function create()
     {

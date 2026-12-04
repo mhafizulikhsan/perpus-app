@@ -2,7 +2,8 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import axios from 'axios';
 
 // Menerima data buku dan kata kunci pencarian dari controller
 const props = defineProps({
@@ -16,24 +17,95 @@ const page = usePage();
 // Mengisi kotak pencarian dengan kata kunci sebelumnya
 const keyword = ref(props.search ?? '');
 
-// Fungsi pencarian buku
-function cari() {
-    router.get(
-        route('books.index'),
-        {
-            search: keyword.value,
-        },
-        {
-            preserveState: true,
-            replace: true,
+// ---------- Live search (AJAX) ----------
+// Hasil dari server; null artinya "belum ada pencarian" sehingga tabel
+// menampilkan daftar bawaan dari BookController@index
+const hasilCari = ref(null);
+const sedangMencari = ref(false);
+const pesanError = ref('');
+
+// timer = hitungan mundur debounce; permintaan = pembatal permintaan Axios
+let timer = null;
+let permintaan = null;
+
+// Data yang ditampilkan: hasil pencarian jika ada, jika tidak daftar bawaan
+const daftarBuku = computed(() => hasilCari.value ?? props.books.data);
+
+// Mengirim permintaan AJAX ke /books/search lalu menyimpan hasilnya
+async function ambilHasil() {
+    // Batalkan permintaan lama agar jawaban basi tidak menimpa yang baru
+    if (permintaan) {
+        permintaan.abort();
+    }
+    permintaan = new AbortController();
+
+    sedangMencari.value = true;
+    pesanError.value = '';
+
+    try {
+        const respons = await axios.get(route('books.search'), {
+            params: { q: keyword.value.trim() },
+            signal: permintaan.signal,
+        });
+        hasilCari.value = respons.data;
+        sedangMencari.value = false;
+    } catch (error) {
+        // Pembatalan disengaja bukan kesalahan
+        if (axios.isCancel(error)) {
+            return;
         }
-    );
+        sedangMencari.value = false;
+        pesanError.value = 'Pencarian gagal. Muat ulang halaman, lalu coba lagi.';
+    }
 }
+
+// Dijalankan setiap kali isi kotak pencarian berubah (debounce 300 ms)
+watch(keyword, (nilai) => {
+    clearTimeout(timer);
+
+    // Kotak dikosongkan: batalkan permintaan, kembali ke daftar bawaan
+    if (nilai.trim() === '') {
+        if (permintaan) {
+            permintaan.abort();
+        }
+        hasilCari.value = null;
+        sedangMencari.value = false;
+        pesanError.value = '';
+        return;
+    }
+
+    timer = setTimeout(ambilHasil, 300);
+});
+
+// Tombol Cari: langsung mencari tanpa menunggu debounce
+function cari() {
+    clearTimeout(timer);
+    if (keyword.value.trim() === '') {
+        hasilCari.value = null;
+        return;
+    }
+    ambilHasil();
+}
+
+// Saat halaman ditinggalkan, hentikan timer dan permintaan yang berjalan
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    if (permintaan) {
+        permintaan.abort();
+    }
+});
 
 // Fungsi menghapus buku
 function hapus(id) {
     if (confirm('Yakin ingin menghapus buku ini?')) {
-        router.delete(route('books.destroy', id));
+        router.delete(route('books.destroy', id), {
+            // Perbarui hasil pencarian agar buku yang dihapus tidak tampil lagi
+            onSuccess: () => {
+                if (keyword.value.trim() !== '') {
+                    ambilHasil();
+                }
+            },
+        });
     }
 }
 </script>
@@ -75,7 +147,7 @@ function hapus(id) {
                     v-model="keyword"
                     @keyup.enter="cari"
                     type="text"
-                    placeholder="Cari judul atau pengarang..."
+                    placeholder="Ketik judul atau pengarang..."
                     class="w-full max-w-md rounded-md border border-gray-300 p-3"
                 />
 
@@ -90,12 +162,16 @@ function hapus(id) {
                 <button
                     v-if="keyword"
                     type="button"
-                    @click="keyword = ''; cari()"
+                    @click="keyword = ''"
                     class="rounded-md bg-gray-200 px-4 py-3 text-gray-800 hover:bg-gray-300"
                 >
                     Reset
                 </button>
             </div>
+
+            <!-- Penanda permintaan AJAX berjalan dan pesan error -->
+            <p v-if="sedangMencari" class="mb-2 text-sm text-gray-500">Mencari...</p>
+            <p v-if="pesanError" class="mb-2 text-sm text-red-600">{{ pesanError }}</p>
 
             <!-- Tabel data buku -->
             <div class="overflow-x-auto rounded-lg bg-white shadow-sm">
@@ -112,7 +188,7 @@ function hapus(id) {
 
                     <tbody>
                         <tr
-                            v-for="book in books.data"
+                            v-for="book in daftarBuku"
                             :key="book.id"
                             class="hover:bg-gray-50"
                         >
@@ -153,12 +229,12 @@ function hapus(id) {
                         </tr>
 
                         <!-- Tampilan ketika data kosong -->
-                        <tr v-if="books.data.length === 0">
+                        <tr v-if="daftarBuku.length === 0">
                             <td
                                 colspan="5"
                                 class="border p-5 text-center text-gray-500"
                             >
-                                Data buku tidak ditemukan.
+                                Tidak ada buku yang ditemukan.
                             </td>
                         </tr>
                     </tbody>
@@ -166,13 +242,13 @@ function hapus(id) {
             </div>
 
             <!-- Informasi jumlah buku -->
-            <p class="mt-4 text-sm text-gray-600">
+            <p v-if="hasilCari === null" class="mt-4 text-sm text-gray-600">
                 Total buku: {{ books.total }}
             </p>
 
             <!-- Navigasi halaman -->
             <div
-                v-if="books.links && books.links.length > 3"
+                v-if="hasilCari === null && books.links && books.links.length > 3"
                 class="mt-4 flex flex-wrap gap-2"
             >
                 <template
